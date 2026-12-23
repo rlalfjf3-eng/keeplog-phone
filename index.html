@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>킵로그 보내기</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <meta name="theme-color" content="#2563eb" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="킵로그" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <style>
+    :root {
+      /* 색 규칙: 킵로그_영상/DESIGN.md — linkplo 브랜드 파랑 + slate 중립 */
+      --bg: #f8fafc; --surface: #fff; --surface-2: #f1f5f9; --border: #e2e8f0; --text: #1e293b; --sub: #475569;
+      --accent: #2563eb; --accent-hover: #1d4ed8; --ok: #16a34a; --warn: #c2410c; --err: #dc2626; --err-soft: #fef2f2;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1120; --surface: #111827; --surface-2: #1e293b; --border: #273449; --text: #f1f5f9; --sub: #cbd5e1;
+        --accent: #3b82f6; --accent-hover: #2563eb; --ok: #4ade80; --warn: #fb923c; --err: #f87171; --err-soft: #3a1a1d;
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif;
+      background: var(--bg); color: var(--text); padding: 16px; min-height: 100vh;
+      word-break: keep-all; line-break: strict; overflow-wrap: break-word;
+    }
+    .wrap { max-width: 480px; margin: 0 auto; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 700; margin-bottom: 14px; }
+    .brand img { width: 32px; height: 32px; border-radius: 8px; }
+    textarea, input {
+      width: 100%; background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+      border-radius: 8px; padding: 12px; font-size: 16px; margin-bottom: 10px; font-family: inherit; outline: none;
+    }
+    textarea:focus, input:focus { border-color: var(--accent); }
+    button {
+      width: 100%; min-height: 46px; border: none; border-radius: 10px; padding: 12px 22px; font-size: 15px; font-weight: 600;
+      cursor: pointer; font-family: inherit; background: var(--accent); color: #fff;
+    }
+    button { transition: background .15s, color .15s; }
+    button:active:not(:disabled) { background: var(--accent-hover); }
+    button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    button:disabled { background: var(--surface-2); color: var(--sub); cursor: not-allowed; }
+    .msg { margin-top: 12px; font-size: 14.5px; font-weight: 700; line-height: 1.5; display: none; }
+    .msg.ok { color: var(--ok); display: block; }
+    .msg.err { color: var(--err); display: block; }
+    h2 { font-size: 15px; font-weight: 700; margin-bottom: 10px; }
+    .hist { list-style: none; }
+    .hist li { display: flex; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid var(--border); font-size: 13.5px; }
+    .hist li:first-child { border-top: none; }
+    .hist .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .hist .s { font-size: 12px; font-weight: 700; white-space: nowrap; }
+    .s.wait { color: var(--warn); }
+    .s.done { color: var(--ok); }
+    .tip { font-size: 13px; color: var(--sub); line-height: 1.6; }
+    .tip b { color: var(--text); }
+    .setup-need { text-align: center; padding: 10px 0; }
+    .setup-need p { color: var(--sub); line-height: 1.6; font-size: 14.5px; margin-top: 8px; }
+    .link-btn { background: none; color: var(--sub); font-size: 13px; font-weight: 600; padding: 8px; min-height: 40px; }
+    .link-btn:active { background: var(--surface-2) !important; }
+    .sec { display: flex; align-items: baseline; justify-content: space-between; margin: 6px 2px 10px; }
+    .sec h2 { margin: 0; } .sec small { color: var(--sub); font-size: 12px; }
+    .todo { display: flex; align-items: center; gap: 10px; padding: 9px 2px; border-top: 1px solid var(--border); font-size: 15px; }
+    .todo:first-of-type { border-top: 0; }
+    .todo .ck { width: 24px; height: 24px; border-radius: 7px; border: 2px solid var(--ok); flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 14px; }
+    .todo.done .ck { background: var(--ok); }
+    .todo.done .tt { text-decoration: line-through; color: var(--sub); }
+    .todo .tt { flex: 1; min-width: 0; }
+    .todo .dt { font-size: 12px; color: var(--sub); white-space: nowrap; }
+    .todo .dt.today { color: #fff; background: #e0532f; border-radius: 6px; padding: 1px 6px; font-weight: 700; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .lc { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+    .lc .th { position: relative; aspect-ratio: 4 / 5; background: var(--surface-2); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+    .lc .th img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .lc .th .nt { padding: 10px; font-size: 12.5px; font-weight: 700; color: var(--sub); text-align: center; }
+    .lc .pf { position: absolute; left: 6px; top: 6px; font-size: 10.5px; font-weight: 700; color: #fff; border-radius: 99px; padding: 2px 7px; }
+    .pf-instagram { background: linear-gradient(45deg, #f58529, #dd2a7b 50%, #8134af); }
+    .pf-threads, .pf-tiktok, .pf-x { background: #111; }
+    .pf-youtube { background: #ff0000; } .pf-naver { background: #03c75a; } .pf-web { background: #64748b; }
+    .lc .bd { padding: 8px 9px 9px; display: flex; flex-direction: column; gap: 6px; }
+    .lc .tl { font-size: 13px; font-weight: 700; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--text); text-decoration: none; }
+    .lc input { font-size: 16px; padding: 6px 9px; margin: 0; border-radius: 8px; color: #b45309; }
+    .lc .row { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--sub); }
+    .lc .del { width: auto; min-height: 32px; background: none; color: var(--err); font-size: 12px; padding: 2px 6px; }
+    .lc .del:active { background: var(--err-soft) !important; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="brand"><img src="./icon-192.png" alt="" />킵로그 보내기</div>
+      <div id="needSetup" class="setup-need" style="display:none">
+        <div style="font-size:40px">🔗</div>
+        <p><b>아직 PC와 연결되지 않았어요.</b><br>
+          PC의 킵로그에서 <b>📱 폰 연결</b>을 누르고<br>나오는 QR을 이 폰 카메라로 찍어 주세요.</p>
+        <p style="margin-top:14px;font-size:13px">또는 PC 화면의 <b>연결 주소</b>를 복사해 여기에 붙여넣기</p>
+        <input id="setupPaste" type="text" placeholder="https://...#setup=..." style="margin-top:6px" />
+        <button onclick="pasteSetup()">연결하기</button>
+      </div>
+      <div id="form" style="display:none">
+        <textarea id="rawInput" rows="3" placeholder="인스타·스레드·유튜브 링크를 붙여넣거나, 할 일을 적으세요"></textarea>
+        <input id="memoInput" type="text" placeholder="한 줄 메모 (선택)" />
+        <button id="saveBtn" onclick="send()">저장하기</button>
+        <div id="msg" class="msg"></div>
+      </div>
+    </div>
+
+    <div class="card" id="todoCard" style="display:none">
+      <div class="sec"><h2>📅 할 일</h2><small id="listTime"></small></div>
+      <div id="todoList"></div>
+    </div>
+
+    <div id="linkWrap" style="display:none; margin-bottom: 14px">
+      <div class="sec"><h2>🔗 모아둔 링크 <span id="linkCount" style="color:var(--sub);font-weight:700"></span></h2></div>
+      <div class="grid" id="linkGrid"></div>
+    </div>
+
+    <div class="card" id="histCard" style="display:none">
+      <h2>보낸 기록</h2>
+      <ul class="hist" id="hist"></ul>
+
+    </div>
+
+    <div class="card" id="appCard" style="display:none">
+      <h2>📲 킵로그 앱을 설치했다면</h2>
+      <p class="tip">아래 버튼을 누르면 이 연결이 <b>킵로그 앱</b>에도 들어가요. 그다음부터는 <b>공유 → 킵로그</b>만 누르면 됩니다.</p>
+      <button id="appBtn" style="margin-top:12px" onclick="openApp()">킵로그 앱에 연결하기</button>
+    </div>
+
+    <div class="card" id="tipCard" style="display:none">
+      <h2>💡 아이폰: 홈 화면에 추가하기</h2>
+      <p class="tip">
+        <b>안드로이드(크롬/삼성인터넷)</b>: 메뉴(⋮ 또는 ≡) → <b>홈 화면에 추가</b> 또는 <b>앱 설치</b><br>
+        → 이제 인스타·유튜브에서 <b>공유 → 킵로그</b>을 누르면 바로 보내져요.<br><br>
+        <b>아이폰(사파리)</b>: 공유 버튼 → <b>홈 화면에 추가</b><br>
+        → 아이폰은 공유 메뉴에는 안 뜨니, 인스타에서 <b>링크 복사</b> → 홈 화면의 킵로그 열기 → 붙여넣기.
+      </p>
+      <button class="link-btn" onclick="resetSetup()">연결 지우기</button>
+    </div>
+  </div>
+
+  <script>
+    const K_GIST = 'jm_gist', K_TOK = 'jm_tok', K_HIST = 'jm_hist';
+    const IN_APP = /KeeplogApp/.test(navigator.userAgent);  // 킵로그 안드로이드 앱 안에서 열렸는지
+    const store = {
+      get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } },
+      set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+      del(k) { try { localStorage.removeItem(k); } catch (e) {} },
+    };
+
+    if (!IN_APP && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+
+    // 1) QR(#setup=...)으로 들어오면 연결 정보 저장. '#' 뒤 값은 서버로 전송되지 않는다.
+    (function readSetup() {
+      const m = location.hash.match(/#setup=([A-Za-z0-9_\-]+)/);
+      if (!m) return;
+      try {
+        let b = m[1].replace(/-/g, '+').replace(/_/g, '/');
+        while (b.length % 4) b += '=';
+        const o = JSON.parse(atob(b));
+        if (o.g && o.t) { store.set(K_GIST, o.g); store.set(K_TOK, o.t); store.set('jm_setup', m[1]); }
+      } catch (e) {}
+      history.replaceState(null, '', location.pathname + location.search);
+    })();
+
+    const gist = () => store.get(K_GIST);
+    const tok = () => store.get(K_TOK);
+    const pad = n => String(n).padStart(2, '0');
+    function localStamp() {
+      const d = new Date();
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+    function esc(s) {
+      return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function show() {
+      const ok = gist() && tok();
+      // 앱 안이면 연결 정보를 앱 저장소에도 보관 (공유할 때 화면 없이 바로 저장하려고)
+      try { if (window.KeeplogNative) KeeplogNative.setCreds(gist() || '', tok() || ''); } catch (e) {}
+      document.getElementById('needSetup').style.display = ok ? 'none' : 'block';
+      document.getElementById('form').style.display = ok ? 'block' : 'none';
+      // 안드로이드는 앱으로 연결하므로 '홈 화면에 추가' 안내는 아이폰 등에서만
+      document.getElementById('tipCard').style.display = ok && !IN_APP && !/Android/.test(navigator.userAgent) ? 'block' : 'none';
+      document.getElementById('appCard').style.display = ok && !IN_APP && /Android/.test(navigator.userAgent) ? 'block' : 'none';
+      renderHist();
+    }
+
+    // 브라우저 → 킵로그 앱으로 연결 정보 넘기기 (앱이 keeplog://setup 링크를 받는다)
+    function openApp() {
+      const d = store.get('jm_setup');
+      if (!d) { alert('PC의 QR을 다시 찍어 주세요.'); return; }
+      location.href = 'intent://setup?d=' + d + '#Intent;scheme=keeplog;package=com.keeplog.app;end';
+    }
+    // 연결 주소 붙여넣기 (QR을 못 찍을 때)
+    function pasteSetup() {
+      const v = document.getElementById('setupPaste').value.trim();
+      const m = v.match(/setup=([A-Za-z0-9_\-]+)/);
+      if (!m) { alert('연결 주소가 아니에요. PC 화면의 주소를 통째로 복사해 붙여넣어 주세요.'); return; }
+      location.replace(location.pathname + location.search + '#setup=' + m[1]);
+      location.reload();
+    }
+
+    function getHist() { try { return JSON.parse(store.get(K_HIST) || '[]'); } catch (e) { return []; } }
+    function setHist(h) { store.set(K_HIST, JSON.stringify(h.slice(0, 20))); }
+
+    function renderHist() {
+      // 보낸 것은 이제 아래 목록에 바로 보이므로 따로 '보낸 기록'은 보여 주지 않는다
+      document.getElementById('histCard').style.display = 'none';
+    }
+
+    // ── 목록: GitHub 에 저장된 것 전부 (PC 가 꺼져 있어도) ──
+    // snapshot = PC 가 정리해 올린 목록(keeplog_list.json, 썸네일 포함)
+    // inbox    = 폰이 올렸지만 PC 가 아직 가져가지 않은 파일들(새 링크·할 일, 메모·체크·삭제)
+    const LIST_FILE = 'keeplog_list.json';
+    let snapshot = [], inbox = {}, listItems = [], listTime = '';
+    const PFN = { instagram: '인스타', threads: '스레드', youtube: '유튜브', tiktok: '틱톡', x: 'X', naver: '네이버', web: '웹' };
+    const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+    function pfOf(u) {
+      u = (u || '').toLowerCase();
+      if (u.includes('instagram.com')) return 'instagram';
+      if (u.includes('threads.net') || u.includes('threads.com')) return 'threads';
+      if (u.includes('youtube.com') || u.includes('youtu.be')) return 'youtube';
+      if (u.includes('tiktok.com')) return 'tiktok';
+      if (u.includes('x.com/') || u.includes('twitter.com')) return 'x';
+      if (u.includes('naver.com')) return 'naver';
+      return 'web';
+    }
+    function urlKey(u) {
+      u = (u || '').trim(); if (!u) return '';
+      let m = u.match(/instagram\.com\/(?:[^\/?#]+\/)?(?:p|reel|reels|tv)\/([\w-]+)/); if (m) return 'ig:' + m[1];
+      m = u.match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/)([\w-]{11})/); if (m && u.includes('youtu')) return 'yt:' + m[1];
+      try { const x = new URL(u); return x.host.replace(/^(www|m)\./, '') + x.pathname.replace(/\/+$/, ''); } catch (e) { return u; }
+    }
+    function ytThumb(u) {
+      const m = (u || '').match(/(?:youtu\.be\/|[?&]v=|shorts\/)([\w-]{11})/);
+      return m ? `https://i.ytimg.com/vi/${m[1]}/hqdefault.jpg` : '';
+    }
+
+    async function readFiles(files) {
+      const f = files[LIST_FILE];
+      if (f) {
+        let txt = f.content || '';
+        if (f.truncated && f.raw_url) { try { txt = await (await fetch(f.raw_url, { cache: 'no-store' })).text(); } catch (e) {} }
+        try { const d = JSON.parse(txt); snapshot = d.items || []; listTime = d.updated_at || ''; } catch (e) {}
+      }
+      const nextInbox = {};
+      for (const [name, fo] of Object.entries(files)) {
+        if (!name.startsWith('inbox_')) continue;
+        try { nextInbox[name] = JSON.parse(fo.content || '{}'); } catch (e) {}
+      }
+      inbox = nextInbox;
+      rebuild();
+    }
+
+    function rebuild() {
+      const items = snapshot.map(i => ({ ...i }));
+      for (const name of Object.keys(inbox).sort()) {
+        const o = inbox[name];
+        if (!o.action) {
+          const url = (o.url || '').trim();
+          if (url && items.some(i => i.url && urlKey(i.url) === urlKey(url))) continue;   // 같은 게시물이면 하나만
+          items.push({ id: 'f:' + name, file: name, url, pf: pfOf(url), title: url ? url.replace(/^https?:\/\/(www\.)?/, '') : (o.memo || ''),
+                       author: '', thumb: url ? ytThumb(url) : '', memo: url ? (o.memo || '') : '', status: o.status || 'todo',
+                       at: o.created_at || localStamp(), pending: true });
+        } else {
+          const it = items.find(i => String(i.id) === String(o.id));
+          if (!it) continue;
+          if (o.action === 'memo') it.memo = o.memo;
+          else if (o.action === 'status') it.status = o.status;
+          else if (o.action === 'delete') it.deleted = true;
+        }
+      }
+      listItems = items.filter(i => !i.deleted);
+      const waiting = listItems.filter(i => i.pending).length;
+      document.getElementById('listTime').textContent = waiting
+        ? `☁️ 저장됨 · 새 항목 ${waiting}개는 PC를 켜면 썸네일 정리`
+        : (listTime ? '☁️ 저장됨 · ' + listTime.slice(5, 16).replace('-', '/') : '☁️ 저장됨');
+      renderList();
+    }
+
+    function renderList() {
+      const t = todayStr();
+      const todos = listItems.filter(i => !i.url && (i.status !== 'done' || i.at.slice(0, 10) >= t))
+        .sort((a, b) => a.at.localeCompare(b.at) || String(a.id).localeCompare(String(b.id)));   // 체크해도 순서 고정
+      const links = listItems.filter(i => i.url).sort((a, b) => b.at.localeCompare(a.at));
+      const q = s => `'${String(s).replace(/'/g, '')}'`;
+      document.getElementById('todoCard').style.display = (todos.length || links.length) ? 'block' : 'none';
+      document.getElementById('todoList').innerHTML = todos.length ? todos.map(i => {
+        const d = i.at.slice(0, 10), dn = i.status === 'done';
+        const lab = d === t ? '오늘' : `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
+        return `<div class="todo ${dn ? 'done' : ''}" onclick="toggleTodo(${q(i.id)})"><span class="ck">${dn ? '✓' : ''}</span>
+          <span class="tt">${esc(i.memo || i.title)}</span><span class="dt ${d === t ? 'today' : ''}">${lab}</span></div>`;
+      }).join('') : '<div style="color:var(--sub);font-size:14px;padding:6px 2px">할 일이 없어요</div>';
+      document.getElementById('linkWrap').style.display = links.length ? 'block' : 'none';
+      document.getElementById('linkCount').textContent = links.length + '개';
+      document.getElementById('linkGrid').innerHTML = links.map(i => `
+        <div class="lc">
+          <a class="th" href="${esc(i.url)}" target="_blank" rel="noopener">
+            ${i.thumb ? `<img src="${esc(i.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="thumbErr(this, ${q(i.id)})">` : `<div class="nt">${esc(i.title)}</div>`}
+            <span class="pf pf-${i.pf}">${PFN[i.pf] || '웹'}</span>
+          </a>
+          <div class="bd">
+            <a class="tl" href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.title || i.url)}</a>
+            <input type="text" value="${esc(i.memo)}" placeholder="✏️ 메모" onchange="saveMemo(${q(i.id)}, this.value)">
+            <div class="row"><span>${i.at.slice(5, 10).replace('-', '/')}${i.author ? ' · @' + esc(i.author.replace(/^@/, '')) : ''}</span>
+              <button class="del" onclick="delItem(${q(i.id)})">삭제</button></div>
+          </div>
+        </div>`).join('');
+    }
+
+    function thumbErr(img, id) {
+      const it = listItems.find(x => String(x.id) === String(id));
+      if (it && !img.dataset.retry && it.thumb) { img.dataset.retry = '1'; img.src = 'https://wsrv.nl/?url=' + encodeURIComponent(it.thumb); return; }
+      img.parentElement.insertAdjacentHTML('afterbegin', `<div class="nt">${esc(it ? it.title : '')}</div>`); img.remove();
+    }
+
+    // GitHub 수신함에 파일 쓰기/고치기/지우기 (content 가 null 이면 삭제)
+    async function putFile(name, obj) {
+      try {
+        const r = await fetch(`https://api.github.com/gists/${gist()}`, {
+          method: 'PATCH',
+          headers: { Authorization: 'Bearer ' + tok(), Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' },
+          body: JSON.stringify({ files: { [name]: obj === null ? null : { content: JSON.stringify(obj) } } }),
+        });
+        return r.ok;
+      } catch (e) { return false; }
+    }
+    const newName = () => `inbox_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.json`;
+    // 바꾸기: 아직 PC 가 안 가져간 새 항목이면 그 파일을 고치고, 이미 정리된 항목이면 변경 파일을 하나 추가
+    async function change(id, patch) {
+      let ok;
+      if (String(id).startsWith('f:')) {
+        const name = String(id).slice(2);
+        if (patch === null) { delete inbox[name]; rebuild(); ok = await putFile(name, null); }
+        else { inbox[name] = { ...inbox[name], ...patch }; rebuild(); ok = await putFile(name, inbox[name]); }
+      } else {
+        const name = newName();
+        const obj = patch === null ? { action: 'delete', id } : patch.memo !== undefined ? { action: 'memo', id, memo: patch.memo } : { action: 'status', id, status: patch.status };
+        // ① GitHub 목록 파일을 바로 고침 (삭제면 빼고, 메모·체크면 값 바꿈)
+        snapshot = patch === null ? snapshot.filter(i => String(i.id) !== String(id))
+                                  : snapshot.map(i => String(i.id) === String(id) ? { ...i, ...patch } : i);
+        rebuild();
+        ok = await putFile(LIST_FILE, { items: snapshot, updated_at: listTime || localStamp() });
+        // ② PC 에도 알림 (PC 를 켜면 PC 데이터에도 반영)
+        ok = (await putFile(name, obj)) && ok;
+      }
+      if (!ok) alert('저장하지 못했어요. 인터넷 연결을 확인해 주세요.');
+    }
+    function toggleTodo(id) {
+      const it = listItems.find(x => String(x.id) === String(id)); if (!it) return;
+      change(id, { status: it.status === 'done' ? 'todo' : 'done' });
+    }
+    function saveMemo(id, memo) { change(id, { memo }); }
+    function delItem(id) { if (confirm('이 항목을 삭제할까요? PC에서도 지워져요.')) change(id, null); }
+
+    // GitHub 에서 목록 읽기
+    async function checkPending() {
+      if (!gist() || !tok()) return;
+      try {
+        const r = await fetch(`https://api.github.com/gists/${gist()}`, {
+          headers: { Authorization: 'Bearer ' + tok(), Accept: 'application/vnd.github+json' }, cache: 'no-store',
+        });
+        if (!r.ok) return;
+        await readFiles((await r.json()).files || {});
+      } catch (e) {}
+    }
+
+    async function send(auto) {
+      const raw = document.getElementById('rawInput').value.trim();
+      const memoExtra = document.getElementById('memoInput').value.trim();
+      const msg = document.getElementById('msg');
+      const btn = document.getElementById('saveBtn');
+      if (!raw) return;
+      const m = raw.match(/https?:\/\/[^\s"'<>]+/);
+      const url = m ? m[0].replace(/[.,);\]]+$/, '') : '';
+      const rest = (url ? raw.replace(m[0], '') : raw).trim();
+      const memo = [rest, memoExtra].filter(Boolean).join(' ').trim();
+      if (url && listItems.some(i => i.url && urlKey(i.url) === urlKey(url))) {
+        msg.className = 'msg ok';
+        msg.textContent = '👌 이미 저장된 링크예요.';
+        document.getElementById('rawInput').value = '';
+        return;
+      }
+      const file = newName();
+      const sent = { url, memo, created_at: localStamp() };
+
+      btn.disabled = true; btn.textContent = '보내는 중...'; msg.className = 'msg';
+      try {
+        const r = await fetch(`https://api.github.com/gists/${gist()}`, {
+          method: 'PATCH',
+          headers: { Authorization: 'Bearer ' + tok(), Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' },
+          body: JSON.stringify({ files: { [file]: { content: JSON.stringify(sent) } } }),
+        });
+        if (r.status === 401) throw new Error('연결 열쇠(토큰)가 만료됐어요. PC에서 📱 폰 연결을 다시 하고 QR을 다시 찍어 주세요.');
+        if (r.status === 404) throw new Error('수신함을 찾을 수 없어요. PC에서 📱 폰 연결 QR을 다시 찍어 주세요.');
+        if (!r.ok) throw new Error('GitHub 응답 ' + r.status);
+        inbox[file] = sent; rebuild();   // 바로 목록에 보이게
+        msg.className = 'msg ok';
+        msg.textContent = '✅ 저장했어요! (PC가 꺼져 있어도 저장돼요. PC를 켜면 거기서도 보여요)';
+        document.getElementById('rawInput').value = '';
+        document.getElementById('memoInput').value = '';
+        setTimeout(checkPending, 6000);
+      } catch (e) {
+        msg.className = 'msg err';
+        msg.textContent = '❌ 못 보냈어요: ' + (e.message === 'Failed to fetch' ? '인터넷 연결을 확인하세요.' : e.message);
+      } finally {
+        btn.disabled = false; btn.textContent = '저장하기';
+      }
+    }
+
+    function resetSetup() {
+      if (!confirm('이 폰의 연결 정보를 지울까요? 다시 쓰려면 QR을 다시 찍어야 해요.')) return;
+      store.del(K_GIST); store.del(K_TOK); store.del(K_HIST);
+      show();
+    }
+
+    // 2) 공유 메뉴로 들어온 경우 (?text=&url=&title=) → 자동 전송
+    show();
+    const p = new URLSearchParams(location.search);
+    const shared = [p.get('text'), p.get('url')].filter(Boolean).join(' ').trim();
+    if (shared) {
+      history.replaceState(null, '', location.pathname);
+      document.getElementById('rawInput').value = shared;
+      if (gist() && tok()) send(true);
+    }
+    checkPending();
+    setInterval(() => { if (document.visibilityState === 'visible' && !document.activeElement.matches('input, textarea')) checkPending(); }, 20000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkPending(); });
+  </script>
+</body>
+</html>
